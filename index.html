@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Tangkap Bintang 3D</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    font-family:Arial, sans-serif;
+}
+
+#ui{
+    position:absolute;
+    top:10px;
+    left:10px;
+    background:rgba(255,255,255,0.9);
+    padding:15px;
+    border-radius:10px;
+    z-index:100;
+}
+
+button{
+    padding:8px 15px;
+    margin:5px;
+    cursor:pointer;
+    border:none;
+    border-radius:5px;
+}
+
+h2,p{
+    margin:5px;
+}
+</style>
+
+</head>
+<body>
+
+<div id="ui">
+    <h2>⭐ Tangkap Bintang 3D</h2>
+
+    <p>Skor: <span id="score">0</span></p>
+
+    <button id="startBtn">Start Game</button>
+    <button id="resetBtn">Reset Game</button>
+
+    <p>W = Maju</p>
+    <p>S = Mundur</p>
+    <p>A = Belok Kiri</p>
+    <p>D = Belok Kanan</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+
+// =========================
+// SCENE
+// =========================
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87CEEB);
+
+// =========================
+// CAMERA
+// =========================
+
+const camera = new THREE.PerspectiveCamera(
+    75,
+    window.innerWidth/window.innerHeight,
+    0.1,
+    1000
+);
+
+// =========================
+// RENDERER
+// =========================
+
+const renderer = new THREE.WebGLRenderer({
+    antialias:true
+});
+
+renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+);
+
+document.body.appendChild(
+    renderer.domElement
+);
+
+// =========================
+// LIGHT
+// =========================
+
+const ambientLight =
+new THREE.AmbientLight(
+    0xffffff,
+    1
+);
+
+scene.add(ambientLight);
+
+const dirLight =
+new THREE.DirectionalLight(
+    0xffffff,
+    1
+);
+
+dirLight.position.set(
+    20,
+    30,
+    20
+);
+
+scene.add(dirLight);
+
+// =========================
+// GROUND
+// =========================
+
+const ground =
+new THREE.Mesh(
+    new THREE.PlaneGeometry(
+        100,
+        100
+    ),
+    new THREE.MeshPhongMaterial({
+        color:0x4CAF50
+    })
+);
+
+ground.rotation.x =
+-Math.PI/2;
+
+scene.add(ground);
+
+// =========================
+// WALLS
+// =========================
+
+function createWall(x,z,w,h){
+
+    const wall =
+    new THREE.Mesh(
+        new THREE.BoxGeometry(
+            w,
+            2,
+            h
+        ),
+        new THREE.MeshPhongMaterial({
+            color:0x666666
+        })
+    );
+
+    wall.position.set(
+        x,
+        1,
+        z
+    );
+
+    scene.add(wall);
+}
+
+createWall(0,-50,100,1);
+createWall(0,50,100,1);
+createWall(-50,0,1,100);
+createWall(50,0,1,100);
+
+// =========================
+// CAR
+// =========================
+
+const car = new THREE.Group();
+
+const body =
+new THREE.Mesh(
+    new THREE.BoxGeometry(
+        3,
+        1,
+        2
+    ),
+    new THREE.MeshPhongMaterial({
+        color:0x0066ff
+    })
+);
+
+body.position.y = 1;
+
+car.add(body);
+
+const roof =
+new THREE.Mesh(
+    new THREE.BoxGeometry(
+        1.5,
+        1,
+        2
+    ),
+    new THREE.MeshPhongMaterial({
+        color:0x003399
+    })
+);
+
+roof.position.set(
+    0,
+    2,
+    0
+);
+
+car.add(roof);
+
+const wheels = [];
+
+for(let i=-1;i<=1;i+=2){
+
+    for(let j=-1;j<=1;j+=2){
+
+        const wheel =
+        new THREE.Mesh(
+            new THREE.CylinderGeometry(
+                0.4,
+                0.4,
+                0.5,
+                32
+            ),
+            new THREE.MeshPhongMaterial({
+                color:0x111111
+            })
+        );
+
+        wheel.rotation.z =
+        Math.PI/2;
+
+        wheel.position.set(
+            i*1.2,
+            0.5,
+            j*1
+        );
+
+        wheels.push(wheel);
+
+        car.add(wheel);
+    }
+}
+
+scene.add(car);
+
+// =========================
+// STAR
+// =========================
+
+const star =
+new THREE.Mesh(
+    new THREE.IcosahedronGeometry(
+        0.8
+    ),
+    new THREE.MeshPhongMaterial({
+        color:0xffff00
+    })
+);
+
+star.position.set(
+    10,
+    2,
+    0
+);
+
+scene.add(star);
+
+// =========================
+// SCORE
+// =========================
+
+let score = 0;
+
+const scoreText =
+document.getElementById(
+    "score"
+);
+
+// =========================
+// GAME STATE
+// =========================
+
+let gameStarted = false;
+
+// =========================
+// RANDOM STAR
+// =========================
+
+function moveStar(){
+
+    star.position.x =
+    Math.random()*80-40;
+
+    star.position.z =
+    Math.random()*80-40;
+}
+
+// =========================
+// BUTTONS
+// =========================
+
+document
+.getElementById("startBtn")
+.addEventListener(
+"click",
+()=>{
+    gameStarted = true;
+}
+);
+
+document
+.getElementById("resetBtn")
+.addEventListener(
+"click",
+()=>{
+
+    score = 0;
+
+    scoreText.textContent =
+    score;
+
+    car.position.set(
+        0,
+        0,
+        0
+    );
+
+    car.rotation.y = 0;
+
+    moveStar();
+}
+);
+
+// =========================
+// KEYBOARD
+// =========================
+
+const keys = {};
+
+window.addEventListener(
+"keydown",
+(e)=>{
+    keys[
+    e.key.toLowerCase()
+    ] = true;
+}
+);
+
+window.addEventListener(
+"keyup",
+(e)=>{
+    keys[
+    e.key.toLowerCase()
+    ] = false;
+}
+);
+
+// =========================
+// MOVEMENT
+// =========================
+
+let speed = 0;
+
+const maxSpeed = 0.2;
+
+const acceleration = 0.005;
+
+const friction = 0.98;
+
+const turnSpeed = 0.03;
+
+// =========================
+// HOVER
+// =========================
+
+const raycaster =
+new THREE.Raycaster();
+
+const mouse =
+new THREE.Vector2();
+
+window.addEventListener(
+"mousemove",
+(event)=>{
+
+    mouse.x =
+    (event.clientX/
+    window.innerWidth)
+    *2-1;
+
+    mouse.y =
+    -(event.clientY/
+    window.innerHeight)
+    *2+1;
+}
+);
+
+// =========================
+// CAMERA INITIAL
+// =========================
+
+camera.position.set(
+    0,
+    6,
+    8
+);
+
+// =========================
+// ANIMATION
+// =========================
+
+function animate(){
+
+    requestAnimationFrame(
+        animate
+    );
+
+    if(gameStarted){
+
+        if(keys["w"]){
+
+            speed +=
+            acceleration;
+        }
+
+        if(keys["s"]){
+
+            speed -=
+            acceleration;
+        }
+
+        speed *= friction;
+
+        speed = Math.max(
+            -maxSpeed,
+            Math.min(
+                maxSpeed,
+                speed
+            )
+        );
+
+        if(keys["a"]){
+
+            car.rotation.y +=
+            turnSpeed;
+        }
+
+        if(keys["d"]){
+
+            car.rotation.y -=
+            turnSpeed;
+        }
+
+        car.position.x -=
+        Math.sin(
+            car.rotation.y
+        ) * speed;
+
+        car.position.z -=
+        Math.cos(
+            car.rotation.y
+        ) * speed;
+
+        wheels.forEach(
+            wheel=>{
+                wheel.rotation.x +=
+                speed*5;
+            }
+        );
+    }
+
+    // Star Animation
+
+    star.rotation.y +=
+    0.04;
+
+    star.position.y =
+    2 +
+    Math.sin(
+        Date.now()*0.003
+    )*0.5;
+
+    // Hover Effect
+
+    raycaster.setFromCamera(
+        mouse,
+        camera
+    );
+
+    const intersects =
+    raycaster.intersectObject(
+        star
+    );
+
+    if(intersects.length>0){
+
+        star.material.color.set(
+            0xff0000
+        );
+
+        star.scale.set(
+            1.5,
+            1.5,
+            1.5
+        );
+
+    }else{
+
+        star.material.color.set(
+            0xffff00
+        );
+
+        star.scale.set(
+            1,
+            1,
+            1
+        );
+    }
+
+    // Collision
+
+    const distance =
+    car.position.distanceTo(
+        star.position
+    );
+
+    if(distance < 2){
+
+        score++;
+
+        scoreText.textContent =
+        score;
+
+        moveStar();
+
+        if(score >= 10){
+
+            alert(
+                "🎉 Selamat! Kamu Menang!"
+            );
+
+            score = 0;
+
+            scoreText.textContent =
+            score;
+        }
+    }
+
+    // Follow Camera
+
+    camera.position.x =
+    car.position.x +
+    Math.sin(
+        car.rotation.y
+    ) * 8;
+
+    camera.position.z =
+    car.position.z +
+    Math.cos(
+        car.rotation.y
+    ) * 8;
+
+    camera.position.y = 6;
+
+    camera.lookAt(
+        car.position.x,
+        car.position.y + 1,
+        car.position.z
+    );
+
+    renderer.render(
+        scene,
+        camera
+    );
+}
+
+animate();
+
+// =========================
+// RESIZE
+// =========================
+
+window.addEventListener(
+"resize",
+()=>{
+
+    camera.aspect =
+    window.innerWidth /
+    window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+}
+);
+
+</script>
+
+</body>
+</html>
